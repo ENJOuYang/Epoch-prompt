@@ -1,0 +1,7 @@
+name: astrbot_plugin_epoch_prompt
+display_name: Prompt Epoch
+version: 0.1.0
+author: ENJOuYang
+description: Append-only dynamic prompt fragments with cache-aware epochs and a local dashboard.
+repo: https://github.com/ENJOuYang/Epoch-prompt
+entrypoint: main.py
