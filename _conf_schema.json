@@ -1,12 +1,12 @@
 {
   "price_ratio": {
-    "type": "number",
+    "type": "float",
     "default": 50,
     "min": 1,
     "description": "缓存未命中价格 / 命中价格的倍率。DeepSeek 常用 50，表示 1:50。"
   },
   "aggregation_window": {
-    "type": "number",
+    "type": "float",
     "default": 60,
     "min": 0,
     "description": "动态片段 dirty 后等待聚合的秒数。"
