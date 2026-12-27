@@ -348,7 +348,9 @@ class PromptEpochCoordinator:
                 failed.append(fragment_id)
                 logger.exception("epoch fragment build failed: %s", fragment_id)
                 states[fragment_id] = old
-                states[fragment_id].dirty = False
+                # Keep it dirty so a transient builder failure can be retried on
+                # a later request while the previous text remains active.
+                states[fragment_id].dirty = True
                 states[fragment_id].dirty_reason = f"build_failed:{type(exc).__name__}"
         cost = self.estimate_cost(prompt_tokens=prompt_tokens, cached_tokens=cached_tokens, appendix_tokens=sum(s.estimated_tokens for s in states.values()), price_ratio=price_ratio, rebuild_cost_tokens=sum(s.estimated_tokens for s in states.values()), expected_turns=expected_turns)
         snapshot = self.commit(target_epoch, states, session_key=session_key, cost=cost)
