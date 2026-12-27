@@ -12,7 +12,7 @@ Prompt Epoch keeps dynamic prompt fragments in append-only user context blocks w
 
 ## Install
 
-Copy the `astrbot_plugin_epoch_prompt` directory into AstrBot's plugin directory and restart AstrBot. The plugin does not require extra Python packages.
+Copy this repository directory into AstrBot's plugin directory and restart AstrBot. The plugin does not require extra Python packages.
 
 ## Use from another plugin
 

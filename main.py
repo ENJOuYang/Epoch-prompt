@@ -9,8 +9,12 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .coordinator import PromptEpochCoordinator, PromptSnapshot, default_token_estimator
-from .dashboard import EpochDashboard
+try:
+    from .coordinator import PromptEpochCoordinator, PromptSnapshot, default_token_estimator
+    from .dashboard import EpochDashboard
+except ImportError:
+    from coordinator import PromptEpochCoordinator, PromptSnapshot, default_token_estimator
+    from dashboard import EpochDashboard
 
 logger = logging.getLogger(__name__)
 

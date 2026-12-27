@@ -6,7 +6,10 @@ import json
 from html import escape
 from typing import Any
 
-from .coordinator import PromptEpochCoordinator
+try:
+    from .coordinator import PromptEpochCoordinator
+except ImportError:
+    from coordinator import PromptEpochCoordinator
 
 
 class EpochDashboard:
