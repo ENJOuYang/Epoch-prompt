@@ -5,6 +5,7 @@ import asyncio
 import inspect
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +66,12 @@ class EpochPromptPlugin(Star):
         self.data_dir = Path(self._data_dir())
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.state_path = self.data_dir / "epoch_prompt_state.json"
-        self.coordinator = PromptEpochCoordinator()
+        settings = self._settings()
+        self.coordinator = PromptEpochCoordinator(
+            default_price_ratio=settings["price_ratio"],
+            aggregation_window=settings["aggregation_window"],
+            max_fragments=settings["max_fragments"],
+        )
         self.dashboard = EpochDashboard(self.coordinator)
         self._values: dict[str, str] = {"core_memory": "", "history_summary": ""}
         self._request_snapshots: dict[str, PromptSnapshot] = {}
@@ -93,11 +99,16 @@ class EpochPromptPlugin(Star):
     def mark_dirty(self, fragment_id: str, reason: str = "changed", session_key: str | None = None) -> None:
         self.coordinator.mark_dirty(fragment_id, reason, session_key=session_key)
 
+    def set_price_ratio(self, ratio: float) -> float:
+        """Set cache miss / hit price ratio at runtime; 50 means 1:50."""
+        self.coordinator.default_price_ratio = max(1.0, float(ratio))
+        return self.coordinator.default_price_ratio
+
     def snapshot(self, session_key: str) -> PromptSnapshot:
         return self.coordinator.current_snapshot(session_key)
 
-    async def rebuild(self, session_key: str, *, prompt_tokens: int, cached_tokens: int, expected_turns: int = 3, force: bool = False):
-        return await self.coordinator.rebuild(session_key, prompt_tokens=prompt_tokens, cached_tokens=cached_tokens, expected_turns=expected_turns, force=force)
+    async def rebuild(self, session_key: str, *, prompt_tokens: int, cached_tokens: int, expected_turns: int = 3, price_ratio: float | None = None, force: bool = False):
+        return await self.coordinator.rebuild(session_key, prompt_tokens=prompt_tokens, cached_tokens=cached_tokens, expected_turns=expected_turns, price_ratio=price_ratio, force=force)
 
     @_hook("on_llm_request", priority=250000)
     async def on_llm_request(self, event: Any) -> None:
@@ -128,6 +139,24 @@ class EpochPromptPlugin(Star):
 
     def dashboard_html(self, session_key: str | None = None) -> str:
         return self.dashboard.render(session_key)
+
+    def _settings(self) -> dict[str, float | int]:
+        raw = getattr(self, "config", None)
+        if not isinstance(raw, dict):
+            raw = getattr(self.context, "config", None)
+        if not isinstance(raw, dict):
+            raw = {}
+        def number(key: str, default: float) -> float:
+            value = raw.get(key, os.getenv(f"EPOCH_PROMPT_{key.upper()}" , default))
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return default
+        return {
+            "price_ratio": max(1.0, number("price_ratio", 50.0)),
+            "aggregation_window": max(0.0, number("aggregation_window", 60.0)),
+            "max_fragments": max(1, min(10, int(number("max_fragments", 10)))),
+        }
 
     # ---------- builders and persistence ----------
     def _build_core_memory(self, **_kwargs: Any) -> str:
