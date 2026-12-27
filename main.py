@@ -115,7 +115,7 @@ class EpochPromptPlugin(Star):
         return await self.coordinator.rebuild(session_key, prompt_tokens=prompt_tokens, cached_tokens=cached_tokens, expected_turns=expected_turns, price_ratio=price_ratio, force=force)
 
     @_hook("on_llm_request", priority=250000)
-    async def on_llm_request(self, event: Any) -> None:
+    async def on_llm_request(self, event: Any, *_args: Any, **_kwargs: Any) -> None:
         """Inject one pinned epoch into the current user context.
 
         The adapter accepts the common AstrBot shapes (`event.req.contexts`,
@@ -132,11 +132,11 @@ class EpochPromptPlugin(Star):
         self._trim_request_cache()
 
     @_hook("on_agent_done")
-    async def on_agent_done(self, event: Any) -> None:
+    async def on_agent_done(self, event: Any, *_args: Any, **_kwargs: Any) -> None:
         self._request_snapshots.pop(self._request_key(event, self._session_key(event)), None)
 
     @_hook("on_decorating_result")
-    async def on_decorating_result(self, event: Any) -> None:
+    async def on_decorating_result(self, event: Any, *_args: Any, **_kwargs: Any) -> None:
         # Keep the hook intentionally empty: response decoration must not mutate
         # the stable system prompt or historical appendix messages.
         return None
