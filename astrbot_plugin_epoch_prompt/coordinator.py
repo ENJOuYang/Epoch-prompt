@@ -228,6 +228,7 @@ class PromptEpochCoordinator:
                 state = session.fragments.setdefault(fragment_id, FragmentState(fragment_id=fragment_id))
                 state.dirty = True
                 state.dirty_reason = str(reason)[:240]
+                state.source_version = str(_next_source_version(state.source_version))
                 session.dirty_since = session.dirty_since or time.time()
             self._record("marked_dirty", session_key or "*", self._session(session_key).current_epoch if session_key else 0, {"fragment_id": fragment_id, "reason": reason})
 
@@ -342,7 +343,7 @@ class PromptEpochCoordinator:
                 text = "" if value is None else str(value)
                 text = text[: definition.max_chars]
                 estimate = max(0, min(definition.max_tokens, int(definition.estimate_tokens(text))))
-                states[fragment_id] = FragmentState(fragment_id, old.version + 1, str(old.version + 1), text, estimate, time.time(), target_epoch, False, "rebuilt")
+                states[fragment_id] = FragmentState(fragment_id, old.version + 1, old.source_version, text, estimate, time.time(), target_epoch, False, "rebuilt")
                 rebuilt.append(fragment_id)
             except Exception as exc:  # a failed fragment must never block the main reply
                 failed.append(fragment_id)
@@ -353,6 +354,14 @@ class PromptEpochCoordinator:
                 states[fragment_id].dirty = True
                 states[fragment_id].dirty_reason = f"build_failed:{type(exc).__name__}"
         cost = self.estimate_cost(prompt_tokens=prompt_tokens, cached_tokens=cached_tokens, appendix_tokens=sum(s.estimated_tokens for s in states.values()), price_ratio=price_ratio, rebuild_cost_tokens=sum(s.estimated_tokens for s in states.values()), expected_turns=expected_turns)
+        with self._lock:
+            live = self._session(session_key)
+            stale = [fragment_id for fragment_id, state in states.items() if live.fragments.get(fragment_id, state).source_version != state.source_version]
+            if stale:
+                live.pending_epoch = None
+                live.dirty_since = live.dirty_since or time.time()
+                self._record("rebuild_discarded_stale", session_key, live.current_epoch, {"fragments": stale})
+                return None
         snapshot = self.commit(target_epoch, states, session_key=session_key, cost=cost)
         return BuildOutcome(session_key, target_epoch, snapshot, tuple(rebuilt), tuple(failed), cost)
 
@@ -523,6 +532,13 @@ class PromptEpochCoordinator:
             "dirty": state.dirty,
             "dirty_reason": state.dirty_reason,
         }
+
+
+def _next_source_version(value: str) -> int:
+    try:
+        return int(value) + 1
+    except (TypeError, ValueError):
+        return 1
 
 
 def default_token_estimator(text: str) -> int:
