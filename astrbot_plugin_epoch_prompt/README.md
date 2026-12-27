@@ -37,3 +37,13 @@ user input
 ```
 
 Old appendix blocks stay in history. A new fragment version gets a new epoch. History compaction can call `commit_compaction` to replace the old history and the latest fragments together.
+
+## 调整价格倍率
+
+默认 `price_ratio=50`，代表缓存未命中价格是命中价格的 50 倍，也就是 1:50。可在 AstrBot 插件配置中修改 `price_ratio`，也可以运行时调用：
+
+```python
+plugin.set_price_ratio(20)
+```
+
+还支持环境变量 `EPOCH_PROMPT_PRICE_RATIO`。`rebuild(..., price_ratio=20)` 可只对单次重构覆盖默认值。
